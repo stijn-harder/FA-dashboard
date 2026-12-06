@@ -427,6 +427,18 @@ nav.menu .grp{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color
 }
 @media (max-width:520px){.funnel,.people{grid-template-columns:minmax(0,1fr)}form.f{grid-template-columns:minmax(0,1fr)}.hbar{grid-template-columns:80px minmax(0,1fr) auto}.btn.primary .lbl{display:none}h1{font-size:20px}.hero h1{font-size:19px}}
 @media (prefers-reduced-motion:no-preference){.prog i,.hbar .t i,.mini i{transition:width .6s cubic-bezier(.2,.8,.2,1)}}
+/* Klantdossiers */
+.ds-tb{width:100%;border-collapse:collapse;font-size:13px}.ds-tb th{text-align:left;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:8px 10px;border-bottom:1px solid var(--line)}.ds-tb td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}.ds-tb tbody tr[data-ds]{cursor:pointer}.ds-tb tbody tr[data-ds]:hover td{background:var(--soft)}.ds-tb.sm td,.ds-tb.sm th{padding:5px 6px;font-size:12px}
+#ds-tabs .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:4px;vertical-align:middle;background:var(--line)}#ds-tabs .dot.good{background:var(--good)}#ds-tabs .dot.warn{background:var(--warn)}#ds-tabs .dot.bad{background:var(--bad)}#ds-tabs button[aria-pressed="true"] .dot{box-shadow:0 0 0 2px #fff}
+.ds-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.ds-two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px;align-items:start}.ds-col{display:grid;gap:16px}.ds-side{position:sticky;top:16px}
+@media (max-width:1000px){.ds-two{grid-template-columns:1fr}.ds-side{position:static}}
+.ds-blokkop{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}.ds-blokkop>span{font:700 12px var(--font);color:var(--blue);background:var(--soft);border-radius:8px;padding:4px 8px}
+.ds-hint{color:var(--blue);font-weight:600}.ds-lbl{font-size:12px;color:var(--muted);font-weight:500;margin-bottom:6px}.ds-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px}
+.ds-note{border-left:3px solid var(--blue);margin-bottom:14px;font-size:13px}
+.ds-kv{width:100%;border-collapse:collapse;font-size:13px}.ds-kv td{padding:6px 0;border-bottom:1px solid var(--line)}.ds-kv td:last-child{text-align:right;font-weight:600}.ds-kv tr.t td{font-weight:700;border-bottom:2px solid var(--fg)}.ds-kv .good{color:var(--good)}.ds-kv .bad{color:var(--bad)}
+.ds-mini{display:grid;gap:8px;margin-top:12px}.ds-mini>div{display:flex;align-items:center;gap:8px;font-size:13px}.ds-mini span{flex:1;color:var(--muted)}
+.ds-bars{display:grid;gap:8px;margin-top:12px}.ds-bars>div{display:grid;grid-template-columns:1fr 90px 26px;gap:8px;align-items:center;font-size:12px}.ds-bars i{height:6px;background:var(--soft);border-radius:4px;overflow:hidden;display:block}.ds-bars i b{display:block;height:100%;border-radius:4px}.ds-bars em{font-style:normal;font-weight:700;text-align:right}
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -456,6 +468,8 @@ nav.menu .grp{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color
     <button data-t="intakes"><svg><use href="#i-intake"/></svg>Intakes<span class="cnt" id="c-intakes">0</span></button>
     <button data-t="marge"><svg><use href="#i-euro"/></svg>Bruto marge</button>
     <button data-t="odoo"><svg><use href="#i-odoo"/></svg>Offertes &amp; pijplijn</button>
+    <div class="grp">Klanten</div>
+    <button data-t="dossiers"><svg><use href="#i-intake"/></svg>Klantdossiers</button>
     <div class="grp">Projecten</div>
     <button data-t="projecten"><svg><use href="#i-cal"/></svg>Projecten</button>
     <div class="grp fin-only" hidden>Financieel</div>
@@ -585,6 +599,19 @@ nav.menu .grp{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color
       </div>
     </section>
 
+    <section data-p="dossiers" hidden>
+      <div id="ds-home">
+        <div class="ph"><div><div class="eyebrow">Klanten</div><h1>Klantdossiers</h1><div class="muted" style="font-size:13px;margin-top:4px">Haalbaarheid, financieringsdossier, presale-plan en businessplan-review per klant. Alles wordt automatisch bewaard.</div></div><div class="row" style="gap:8px"><input id="ds-zoek" placeholder="Zoek klant" style="width:200px"><button class="btn primary" id="ds-new">Nieuwe klant</button></div></div>
+        <form class="card f" id="dsn-form" hidden style="margin-top:14px"><label>Klant / club<input id="dsn-klant" required placeholder="Naam van de club of klant"></label><label>Plaats<input id="dsn-plaats"></label><label>Contactpersoon<input id="dsn-contact"></label><label>E-mail<input id="dsn-email" type="email"></label><div class="full row" style="gap:8px"><button class="btn primary" type="submit">Dossier aanmaken</button><button class="btn ghost" type="button" id="dsn-cancel">Annuleren</button></div></form>
+        <div class="card" style="margin-top:14px"><div id="ds-lijst" class="tbl"></div></div>
+      </div>
+      <div id="ds-detail" hidden>
+        <div class="ph"><div><button class="btn ghost" id="ds-back" style="margin-bottom:10px">&larr; Alle klanten</button><div class="eyebrow">Klantdossier</div><h1 id="ds-titel"></h1><div class="muted" style="font-size:13px" id="ds-sub"></div></div><span class="muted" style="font-size:12px" id="ds-saved"></span></div>
+        <div class="seg" id="ds-tabs" style="margin:14px 0"><button type="button" data-s="hb"></button><button type="button" data-s="fin"></button><button type="button" data-s="pre"></button><button type="button" data-s="bp"></button><button type="button" data-s="geg"></button></div>
+        <div id="ds-body"></div>
+      </div>
+    </section>
+
     <section data-p="projecten" hidden>
       <div class="ph"><div><div class="eyebrow">Projecten</div><h1>Projecten</h1></div><div class="seg" id="pj-soort"><button type="button" data-s="Alle">Alle projecten</button><button type="button" data-s="Design">Design</button><button type="button" data-s="Project">Project</button></div></div>
       <div class="grid4 kpi3" id="pj-kpis"></div>
@@ -614,6 +641,7 @@ nav.menu .grp{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color
   <button data-t="leads" data-g="marketing"><svg><use href="#i-leads"/></svg>Marketing</button>
   <button data-t="intakes" data-g="sales"><svg><use href="#i-intake"/></svg>Sales</button>
   <button data-t="projecten"><svg><use href="#i-cal"/></svg>Projecten</button>
+  <button data-t="dossiers"><svg><use href="#i-intake"/></svg>Klanten</button>
   <button data-t="targets"><svg><use href="#i-target"/></svg>Targets</button>
 </nav>
 
@@ -694,7 +722,7 @@ const TARGET_FIELDS=[
  ["kevin_intakes","Kevin","Intakes"],["kevin_bruto","Kevin","Bruto marge (€)"],["kevin_bruto_min","Kevin","Ondergrens bruto marge (€)"],
  ["lars_intakes","Lars","Gekwalificeerde intakes"],["lars_intakes_min","Lars","Ondergrens intakes"]];
 const MONTHS=["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"];
-const TABS=["overzicht","leads","kosten","intakes","marge","odoo","targets","financieel","socials","projecten"];
+const TABS=["overzicht","leads","kosten","intakes","marge","odoo","targets","financieel","socials","projecten","dossiers"];
 const GROEP={leads:"marketing",kosten:"marketing",socials:"marketing",intakes:"sales",marge:"sales",odoo:"sales"};
 const S={intakes:[],marge:[],leads:[],targets:{},odoo:null,trend:[],orders:[],trendRange:8,bronRange:"m",kosten:[],trendHide:{},month:null,tab:"overzicht",db:null,user:null,meId:null,meName:"",canEdit:false,readOnly:false,editInt:null,editMg:null,profielen:{},meAvatar:"",seen:null,celebrated:new Set(),loaded:false};
 const $=id=>document.getElementById(id);
@@ -1825,6 +1853,7 @@ async function boot(){
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="adapter.js"></script>
+<script src="dossiers.js"></script>
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})</script>
 </body>
 </html>

@@ -13,6 +13,7 @@ Lees dit eerst. Stijn en Jeroen bouwen allebei aan dit dashboard, elk in een eig
 
 ## Architectuur
 - `index.html`: de hele app (HTML, CSS, JS in één bestand). Menu: Overzicht (met funneltrechter en onderaan trends per maand), Marketing (Leads & bronnen, Kosten & rendement, Socials), Sales (Intakes, Bruto marge, Offertes & pijplijn), Projecten (doorlooptijd, tijd per fase, orderwaarde), Financieel (alleen admins, opnieuw pincode, vergrendelt na 30 min), Targets.
+- `dossiers.js` + `haalbaarheid.html`: menu Klanten → Klantdossiers. Per klant een dossier met vier onderdelen: Haalbaarheid (de haalbaarheidsscan, verhuisd uit repo FA-haalbaarheid, draait in een iframe en praat via `window.FAH_BRIDGE` met de cockpit; buiten de cockpit valt hij terug op localStorage en de oude pincode), Financieringsdossier, Presale-plan en Businessplan-review. Elk onderdeel heeft een PDF-download (jsPDF, huisstijl, logo.png op navy en logo-zwart.png op wit). Los bestand om conflicten in index.html te beperken.
 - `adapter.js`: Supabase-client, pincode-login, en een `db`-laag (collection/doc/onSnapshot/set/delete) bovenop tabel `docs`.
 - Supabase-project `fa-cockpit` (id `xcouykrxuihszhleobcw`, eu-central-1).
   - `public.docs(collection, id, data jsonb, updated_at, updated_by)`, realtime aan.
@@ -24,6 +25,7 @@ Lees dit eerst. Stijn en Jeroen bouwen allebei aan dit dashboard, elk in een eig
   Na een wijziging in n8n altijd opnieuw publiceren, anders draait de oude versie.
 
 ## Collecties in `docs`
+- `dossiers` (id = willekeurig, elk teamlid mag schrijven, verwijderen alleen admins): `{klant, plaats, contact, email, tel, odoo, notities, door, aangemaakt, bijgewerkt, bijgewerktDoor, hb:{velden, loc, sam}, fin:{...}, pre:{...}, bp:{s_<onderdeel>, o_<onderdeel>, sterk, v1-v3, conclusie}}`. `hb.sam` = samenvatting die de haalbaarheidsscan zelf wegschrijft (oordeel, investering, financiering, drie scenario's); financieringsdossier, presale-plan en review lezen daaruit. Het hele dossier wordt per keer overschreven (laatste opslag wint).
 - `intakes`, `marge`, `leads`: invoer door het team.
 - `odoo` (id = datum): dagoverzicht uit Odoo, incl. `forecast.verkoop` en `forecast.realisatie` per jaar (2026, 2027) en `forecast.zonderDatum`.
 - `odoo_trend` (id = datum): dagstand. In de app per ISO-week getoond (laatste stand van de week).
