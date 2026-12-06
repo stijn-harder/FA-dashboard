@@ -439,6 +439,15 @@ nav.menu .grp{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color
 .ds-kv{width:100%;border-collapse:collapse;font-size:13px}.ds-kv td{padding:6px 0;border-bottom:1px solid var(--line)}.ds-kv td:last-child{text-align:right;font-weight:600}.ds-kv tr.t td{font-weight:700;border-bottom:2px solid var(--fg)}.ds-kv .good{color:var(--good)}.ds-kv .bad{color:var(--bad)}
 .ds-mini{display:grid;gap:8px;margin-top:12px}.ds-mini>div{display:flex;align-items:center;gap:8px;font-size:13px}.ds-mini span{flex:1;color:var(--muted)}
 .ds-bars{display:grid;gap:8px;margin-top:12px}.ds-bars>div{display:grid;grid-template-columns:1fr 90px 26px;gap:8px;align-items:center;font-size:12px}.ds-bars i{height:6px;background:var(--soft);border-radius:4px;overflow:hidden;display:block}.ds-bars i b{display:block;height:100%;border-radius:4px}.ds-bars em{font-style:normal;font-weight:700;text-align:right}
+/* Klantmodus: schoon scherm voor de klant */
+#km-bar{display:none}
+body.klantmodus aside.side,body.klantmodus nav.bottom,body.klantmodus header.topbar,body.klantmodus #status,body.klantmodus #ds-back,body.klantmodus #ds-present,body.klantmodus #ds-saved,body.klantmodus #ds-tabs [data-s="geg"],body.klantmodus #ds-detail .ph .eyebrow,body.klantmodus #confetti,body.klantmodus #fx,body.klantmodus .fx-toast,body.klantmodus .fxdim,body.klantmodus>canvas,body.klantmodus #palette,body.klantmodus #drawer,body.klantmodus .scrim,body.klantmodus .bgfx{display:none!important}
+body.klantmodus .app{margin-left:0}
+body.klantmodus main{padding-top:84px}
+body.klantmodus #km-bar{display:flex;position:fixed;top:0;left:0;right:0;z-index:50;align-items:center;gap:18px;height:68px;padding:0 max(28px,env(safe-area-inset-right,0px)) 0 max(28px,env(safe-area-inset-left,0px));background:#0D1B26;color:#fff;border-bottom:3px solid #279FDA}
+#km-bar img{height:26px}#km-bar .km-t{display:grid;line-height:1.2;padding-left:18px;border-left:1px solid rgba(255,255,255,.18)}#km-bar .km-t span{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#279FDA;font-weight:600}#km-bar .km-t b{font-size:16px}#km-bar .sp{flex:1}
+#km-bar #km-uit{background:transparent;border-color:rgba(255,255,255,.25);color:rgba(255,255,255,.75);font-size:12px;padding:7px 12px}
+body.klantmodus #ds-titel{font-size:30px}
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -606,7 +615,7 @@ nav.menu .grp{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color
         <div class="card" style="margin-top:14px"><div id="ds-lijst" class="tbl"></div></div>
       </div>
       <div id="ds-detail" hidden>
-        <div class="ph"><div><button class="btn ghost" id="ds-back" style="margin-bottom:10px">&larr; Alle klanten</button><div class="eyebrow">Klantdossier</div><h1 id="ds-titel"></h1><div class="muted" style="font-size:13px" id="ds-sub"></div></div><span class="muted" style="font-size:12px" id="ds-saved"></span></div>
+        <div class="ph"><div><button class="btn ghost" id="ds-back" style="margin-bottom:10px">&larr; Alle klanten</button><div class="eyebrow">Klantdossier</div><h1 id="ds-titel"></h1><div class="muted" style="font-size:13px" id="ds-sub"></div></div><div class="row" style="gap:10px;align-items:center"><span class="muted" style="font-size:12px" id="ds-saved"></span><button class="btn primary" id="ds-present" title="Volledig scherm voor de klant, zonder cockpitmenu">Presenteer aan klant</button></div></div>
         <div class="seg" id="ds-tabs" style="margin:14px 0"><button type="button" data-s="hb"></button><button type="button" data-s="fin"></button><button type="button" data-s="pre"></button><button type="button" data-s="bp"></button><button type="button" data-s="geg"></button></div>
         <div id="ds-body"></div>
       </div>

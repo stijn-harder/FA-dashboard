@@ -48,10 +48,10 @@ function renderLijst(){const el=$("ds-lijst");if(!el)return;
   const rows=D.list.filter(d=>!q||[d.klant,d.plaats,d.door].join(" ").toLowerCase().includes(q)).sort((a,b)=>String(b.bijgewerkt||"").localeCompare(String(a.bijgewerkt||"")));
   if(!db()){el.innerHTML='<p class="muted">Log in om de klantdossiers te zien.</p>';return}
   if(!rows.length){el.innerHTML=`<p class="muted" style="margin:6px 0">${q?"Geen klant gevonden.":"Nog geen dossiers. Maak het eerste aan met Nieuwe klant."}</p>`;return}
-  el.innerHTML=`<table class="ds-tb"><thead><tr><th>Klant</th><th>Plaats</th><th>Haalbaarheid</th><th>Financiering</th><th>Presale</th><th>Review</th><th>Bijgewerkt</th></tr></thead><tbody>${rows.map(d=>{const s=status(d);
-    return `<tr data-ds="${H(d.id)}"><td><b>${H(d.klant||"Naamloos")}</b><div class="muted" style="font-size:11px">${H(d.door||"")}</div></td><td>${H(d.plaats||"")}</td><td>${pill(s.hb)}</td><td>${pill(s.fin)}</td><td>${pill(s.pre)}</td><td>${pill(s.bp)}</td><td class="muted" style="font-size:12px">${d.bijgewerkt?new Date(d.bijgewerkt).toLocaleDateString("nl-NL",{day:"numeric",month:"short"})+(d.bijgewerktDoor?" · "+H(d.bijgewerktDoor):""):""}</td></tr>`}).join("")}</tbody></table>`}
+  el.innerHTML=`<table class="ds-tb"><thead><tr><th>Klant</th><th>Plaats</th><th>Haalbaarheid</th><th>Financiering</th><th>Presale</th><th>Review</th><th>Bijgewerkt</th><th></th></tr></thead><tbody>${rows.map(d=>{const s=status(d);
+    return `<tr data-ds="${H(d.id)}"><td><b>${H(d.klant||"Naamloos")}</b><div class="muted" style="font-size:11px">${H(d.door||"")}</div></td><td>${H(d.plaats||"")}</td><td>${pill(s.hb)}</td><td>${pill(s.fin)}</td><td>${pill(s.pre)}</td><td>${pill(s.bp)}</td><td class="muted" style="font-size:12px;white-space:nowrap">${d.bijgewerkt?new Date(d.bijgewerkt).toLocaleDateString("nl-NL",{day:"numeric",month:"short"})+(d.bijgewerktDoor?" · "+H(d.bijgewerktDoor):""):""}</td><td style="text-align:right"><button class="btn ghost km-start" data-km="${H(d.id)}" title="Open dit dossier op het scherm voor de klant">Presenteer</button></td></tr>`}).join("")}</tbody></table>`}
 
-function toonLijst(){if(D.dirty)schrijf();D.cur=null;D.curId=null;$("ds-detail").hidden=true;$("ds-home").hidden=false;renderLijst();try{history.replaceState(null,"","#dossiers")}catch(e){}}
+function toonLijst(){if(KM())klantModus(false);if(D.dirty)schrijf();D.cur=null;D.curId=null;$("ds-detail").hidden=true;$("ds-home").hidden=false;renderLijst();try{history.replaceState(null,"","#dossiers")}catch(e){}}
 function open(id){const d=D.list.find(x=>x.id===id);if(!d)return;D.curId=id;D.cur=JSON.parse(JSON.stringify(d));D.sub=D.sub||"hb";$("ds-home").hidden=true;$("ds-detail").hidden=false;kop();renderSub();window.scrollTo(0,0)}
 function kop(){if(!D.cur)return;$("ds-titel").textContent=D.cur.klant||"Naamloze klant";$("ds-sub").textContent=[D.cur.plaats,D.cur.contact].filter(Boolean).join(" · ")||"Klantdossier";
   const s=status(D.cur);document.querySelectorAll("#ds-tabs button").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.s===D.sub);const k=b.dataset.s;const st=s[k];b.innerHTML=H(SUBS.find(x=>x[0]===k)[1])+(st?` <i class="dot ${st[0]}"></i>`:"")})}
@@ -59,7 +59,7 @@ function kop(){if(!D.cur)return;$("ds-titel").textContent=D.cur.klant||"Naamloze
 async function nieuw(e){e.preventDefault();if(!db()){msg("Log eerst in.");return}
   const klant=$("dsn-klant").value.trim();if(!klant)return;const id=rid();
   const d={klant,plaats:$("dsn-plaats").value.trim(),contact:$("dsn-contact").value.trim(),email:$("dsn-email").value.trim(),door:meNaam(),aangemaakt:nowIso(),bijgewerkt:nowIso(),bijgewerktDoor:meNaam()};
-  try{await db().collection("dossiers").doc(id).set(d);D.list.push({id,...d});$("dsn-form").reset();$("dsn-form").hidden=true;D.sub="hb";open(id)}catch(err){msg("Aanmaken mislukt: "+(err.message||""))}}
+  try{await db().collection("dossiers").doc(id).set(d);if(!D.list.some(x=>x.id===id))D.list.push({id,...d});$("dsn-form").reset();$("dsn-form").hidden=true;D.sub="hb";open(id)}catch(err){msg("Aanmaken mislukt: "+(err.message||""))}}
 
 /* ---------- Formulier-helpers ---------- */
 function veld(mod,k,label,o={}){const v=(D.cur[mod]||{})[k]??"";const ph=o.ph!=null?` placeholder="${H(o.ph)}"`:"";const cl=o.full?' class="full"':"";
@@ -235,13 +235,32 @@ async function pdf(soort){try{await jspdfKlaar();if(!IMG)IMG={wit:await laadImg(
   const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);msg("Rapport gedownload.")}
   catch(e){msg("Rapport maken mislukt: "+(e.message||e))}}
 
+/* ---------- Klantmodus ----------
+   Schoon scherm voor de klant: geen cockpitmenu, geen cijfers, geen andere klanten. */
+const KM=()=>document.body.classList.contains("klantmodus");
+function klantModus(aan,fs){const b=document.body;
+  if(aan){if(!D.cur)return;if(D.sub==="geg")D.sub="hb";b.classList.add("klantmodus");
+    let bar=$("km-bar");if(!bar){bar=document.createElement("div");bar.id="km-bar";bar.innerHTML='<img src="logo.png" alt="Fitness Aannemer"><div class="km-t"><span>Klantdossier</span><b id="km-klant"></b></div><span class="sp"></span><button class="btn ghost" id="km-uit" title="Terug naar de cockpit">Afsluiten</button>';b.appendChild(bar)}
+    $("km-klant").textContent=D.cur.klant||"";renderSub();
+    try{history.replaceState(null,"","#klant/"+D.curId)}catch(e){}
+    if(fs&&document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{})}
+  else{b.classList.remove("klantmodus");if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
+    try{history.replaceState(null,"","#dossiers")}catch(e){}renderSub()}
+  window.scrollTo(0,0)}
+/* Sneltoetsen van de cockpit (Ctrl K, N, 1-6) werken niet in klantmodus */
+window.addEventListener("keydown",e=>{if(!KM())return;const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||"");
+  if(((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k")||(!typing&&!e.metaKey&&!e.ctrlKey&&e.key.length===1)){e.stopImmediatePropagation()}},true);
+
 /* ---------- Events ---------- */
 document.addEventListener("input",e=>{const t=e.target;if(!D.cur||!t.closest||!t.closest("#ds-body"))return;
   if(t.dataset.g){D.cur[t.dataset.g]=t.value;kop();bewaar();return}
   const m=t.dataset.m,k=t.dataset.k;if(!m||!k)return;D.cur[m]=D.cur[m]||{};
   if(t.type==="checkbox"){const a=new Set(D.cur[m][k]||[]);t.checked?a.add(t.dataset.v):a.delete(t.dataset.v);D.cur[m][k]=[...a]}else D.cur[m][k]=t.value;
   calc();kop();bewaar()});
-document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-ds],#ds-back,#ds-tabs button,#ds-new,[data-pdf],#ds-del,#dsn-cancel");if(!t)return;
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-km],#km-uit,#ds-present,[data-ds],#ds-back,#ds-tabs button,#ds-new,[data-pdf],#ds-del,#dsn-cancel");if(!t)return;
+  if(t.dataset.km){e.stopPropagation();open(t.dataset.km);klantModus(true,true);return}
+  if(t.id==="ds-present"){klantModus(true,true);return}
+  if(t.id==="km-uit"){klantModus(false);return}
   if(t.dataset.ds){open(t.dataset.ds);return}
   if(t.id==="ds-back"){toonLijst();return}
   if(t.id==="ds-new"){$("dsn-form").hidden=false;$("dsn-klant").focus();return}
@@ -253,7 +272,8 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
 
 function init(){const f=$("dsn-form");if(f)f.addEventListener("submit",nieuw);const z=$("ds-zoek");if(z)z.addEventListener("input",()=>{D.zoek=z.value;renderLijst()});
   const wacht=()=>{if(!db()){renderLijst();setTimeout(wacht,700);return}
-    db().collection("dossiers").onSnapshot(snap=>{D.list=snap.docs.map(d=>({id:d.id,...d.data()}));renderLijst();if(D.curId&&!D.cur){open(D.curId)}},()=>{});};
+    db().collection("dossiers").onSnapshot(snap=>{D.list=snap.docs.map(d=>({id:d.id,...d.data()}));renderLijst();if(D.curId&&!D.cur){open(D.curId)}
+      const m=(location.hash||"").match(/^#klant\/(.+)$/);if(m&&!D.kmStart&&D.list.some(x=>x.id===m[1])){D.kmStart=1;try{showTab("dossiers")}catch(e){}open(m[1]);klantModus(true,false)}},()=>{});};
   wacht()}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();
