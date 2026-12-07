@@ -1038,28 +1038,11 @@ function renderLeads(){
 
 /* ---------- Projecten (Odoo projectmodule, via n8n 'Projecten cockpit') ---------- */
 // Doorlooptijd = kick-off (of aanmaak project) tot datum Done. Tijd per fase = datum volgende fase min datum deze fase (of Odoo-veld 'Dagen in ...').
-// Orderwaarde = omzet van alle bevestigde verkooporders van het project (excl. btw, incl. meerwerk), geen bruto marge.
 const PJ_KLEUR=["#279FDA","#0D1B26","#E0A100","#3CB371","#E0457B","#8A63D2","#5F6B75"];
 const gem=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 const dagS=v=>v==null?"–":Math.round(v).toLocaleString("nl-NL")+" d";
 const plusDag=(d,n)=>{const x=new Date(d+"T12:00:00");x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
 function pjMaanden(){const nu=curMonth();const out=[];let [y,m]=nu.split("-").map(Number);for(let i=0;i<12;i++){out.unshift(y+"-"+pad(m));m--;if(!m){m=12;y--}}return out}
-// Weektrend gem. orderwaarde lopende projecten: n8n schrijft elke woensdag projecten/week-YYYY-MM-DD {datum, gem:{Alle,Project,Design}, n:{...}}.
-const volgendeWo=()=>{const x=new Date();x.setDate(x.getDate()+((3-x.getDay()+7)%7));return x.getFullYear()+"-"+pad(x.getMonth()+1)+"-"+pad(x.getDate())};
-function pjWeekLijn(rows,k){const L=rows.filter(r=>r.gem&&r.gem[k]!=null).slice(-26);
-  if(!L.length)return `<div class="empty" style="font-size:13px">Eerste meting op woensdag ${dLabel(volgendeWo())}. Daarna komt er elke week een punt bij.</div>`;
-  const Wd=600,H=150,pl=14,pr=64,pt=18,pb=20,n=L.length,v=L.map(r=>r.gem[k]),mx=Math.max(...v)*1.1||1,mi=0,rg=mx-mi;
-  const X=i=>pl+(Wd-pl-pr)*(n>1?i/(n-1):.5),Y=x=>pt+(H-pt-pb)*(1-(x-mi)/rg);
-  const d=v.map((x,i)=>(i?"L":"M")+X(i).toFixed(1)+","+Y(x).toFixed(1)).join("");const step=Math.ceil(n/8);
-  const laatste=v[n-1],vorige=n>1?v[n-2]:null,eerste=v[0];
-  const delta=(a,b,t)=>b==null?"":`<span style="color:${a>b?"var(--good)":a<b?"var(--bad)":"inherit"}">${a>b?"+":""}${eurK(a-b)}</span> ${t}`;
-  const tekst=[delta(laatste,vorige,"t.o.v. vorige week"),n>2?delta(laatste,eerste,"t.o.v. eerste meting ("+dLabel(L[0].datum)+")"):""].filter(Boolean).join(" · ");
-  return `<div><h4>${eur(laatste)} <span class="muted" style="font-weight:500">op ${dLabel(L[n-1].datum)} · ${L[n-1].n&&L[n-1].n[k]!=null?L[n-1].n[k]+" projecten":""}</span></h4>${tekst?`<div class="muted" style="font-size:12px;margin-bottom:4px">${tekst}</div>`:""}
-  <svg viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Gemiddelde orderwaarde lopende projecten per week"><text x="2" y="10">${eurK(mx)}</text><line x1="${pl}" x2="${Wd-pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>
-  <path d="${d}" fill="none" stroke="#279FDA" stroke-width="2"/>${v.map((x,i)=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(x).toFixed(1)}" r="2.6" stroke="#279FDA" fill="var(--card)"/>`).join("")}
-  <text x="${Wd-pr+4}" y="${Y(laatste)-3}" style="fill:var(--fg);font-weight:700">${eurK(laatste)}</text>
-  ${L.map((r,i)=>i%step&&i!==n-1?"":`<text x="${X(i)}" y="${H-4}" text-anchor="middle">${dLabel(r.datum)}</text>`).join("")}
-  ${tipBanden(n,X,pt-6,H-pb,L.map((r,i)=>`Woensdag ${dLabel(r.datum)}\nGem. orderwaarde: ${eur(v[i])}\nLopende projecten: ${r.n&&r.n[k]!=null?r.n[k]:"–"}`))}</svg></div>`}
 function renderProjecten(){if(!$("pj-kpis"))return;const D=S.proj;S.pjSoort=S.pjSoort||"Alle";
   document.querySelectorAll("#pj-soort button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.s===S.pjSoort)));
   if(!D||!Array.isArray(D.projecten)){$("pj-kpis").innerHTML=`<div class="card empty" style="grid-column:1/-1">Nog geen projectdata uit Odoo.</div>`;return}
@@ -1068,8 +1051,8 @@ function renderProjecten(){if(!$("pj-kpis"))return;const D=S.proj;S.pjSoort=S.pj
   const inScope=p=>!p.afgerond&&(p.soort==="Design"?/^fase [0-3]\b/i:/^fase [4-6]\b/i).test(p.fase||"");
   // Bruto marge per project komt uit Odoo (veld brutomarge; null = nog niet ingevuld). De oude handmatige invoer (collectie projectmarge) blijft als archief staan.
   const mgVan=p=>typeof p.brutomarge==="number"?p.brutomarge:null;
-  // Gem. bruto marge (lopend): afgerond = false, fase 0 t/m 6, status niet on_hold; gemiddelde over projecten met brutomarge > 0.
-  const mgBasis=P.filter(p=>!p.afgerond&&/^fase [0-6]\b/i.test(p.fase||"")&&p.status!=="on_hold"),mgLop=mgBasis.filter(p=>mgVan(p)>0);
+  // Gem. bruto marge (lopend): afgerond = false, fase 0 t/m 6, status niet on_hold, geen floorplanner; gemiddelde over projecten met brutomarge > 0.
+  const mgBasis=P.filter(p=>!p.afgerond&&/^fase [0-6]\b/i.test(p.fase||"")&&p.status!=="on_hold"&&!/floorplan/i.test(p.naam||"")),mgLop=mgBasis.filter(p=>mgVan(p)>0);
   const mgGem=l=>l.length?Math.round(l.reduce((a,p)=>a+mgVan(p),0)/l.length):null;
   const mgFase=FS.map(f=>{const l=mgLop.filter(p=>new RegExp("^fase "+f.k.slice(1)+"\\b","i").test(p.fase||""));return {naam:f.naam,gem:mgGem(l),n:l.length}});
   const af=P.filter(p=>p.totaal!=null),lopend=P.filter(inScope),afJ=P.filter(p=>p.done&&p.done.slice(0,4)===jr);
@@ -1105,9 +1088,9 @@ function renderProjecten(){if(!$("pj-kpis"))return;const D=S.proj;S.pjSoort=S.pj
   const fIdx=p=>{const m=/^fase (\d)/i.exec(p.fase||"");return p.afgerond?99:m?+m[1]:50};const inFase=p=>{const x=Object.values(p.fases||{}).find(x=>x.lopend);return x&&x.dagen!=null?x.dagen:-1};
   const L=[...P].sort((a,b)=>fIdx(a)-fIdx(b)||inFase(b)-inFase(a)||String(b.done||b.start).localeCompare(String(a.done||a.start)));
   $("pj-lijst-t").innerHTML=`Projecten <span class="muted" style="font-weight:500;font-size:13px">${P.length} · ${lopend.length} lopend · bruto marge uit Odoo</span>`;
-  $("pj-lijst").innerHTML=L.length?`<table><thead><tr><th>Project</th><th>Fase</th><th class="r">Dagen in fase</th><th>Start</th><th class="r">Doorlooptijd</th><th class="r">Orderwaarde <span class="muted" style="font-weight:500">excl. btw</span></th><th class="r">Bruto marge</th></tr></thead><tbody>${L.map(p=>{const nu=Object.values(p.fases||{}).find(x=>x.lopend);
-    return `<tr><td><b>${esc(p.naam)}</b>${p.klant?`<div class="muted" style="font-size:11px">${esc(p.klant)}</div>`:""}</td><td>${pjStatusDot(p.status)}<span class="chip">${esc(p.fase||"")}</span></td><td class="r num">${nu?dagS(nu.dagen):'<span class="muted">–</span>'}</td><td class="num">${p.start?dLabel(p.start)+" '"+p.start.slice(2,4):""}</td><td class="r num">${p.totaal!=null?dagS(p.totaal):'<span class="muted">–</span>'}</td><td class="r num">${p.order&&p.order.bedrag?eur(p.order.bedrag):'<span class="muted">–</span>'}</td><td class="r num">${mgVan(p)!=null?eur(mgVan(p)):'<span class="muted">–</span>'}</td></tr>`}).join("")}</tbody></table>`:`<div class="empty">Geen projecten.</div>`;
-  $("pj-noot").textContent=`Uit de Odoo-projectmodule, elk uur bijgewerkt${D.bijgewerkt?" (laatst "+new Date(D.bijgewerkt).toLocaleString("nl-NL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+")":""}. Orderwaarde is de omzet excl. btw van alle bevestigde verkooporders van het project, inclusief meerwerk (orders met dit project in het veld Project), geen bruto marge. Bruto marge komt per project uit Odoo (verkochte bruto marge); de tegel Gem. bruto marge (lopend) telt lopende projecten in fase 0 t/m 6, niet on hold, met een marge groter dan 0. Lopend = design in fase 0 t/m 3 en project in fase 4 t/m 6. NPS = gemiddeld cijfer op de aanbevelingsvraag uit de Odoo-enquetes (design en project). Conversie Design → Realisatie komt uit de n8n-berekening (ontwerpen die Definitief Ontwerp bereikten in de laatste 12 maanden); klik op de tegel voor de lijst. Transport, levering apparatuur, consultancy en sjablonen tellen niet mee. Fasedatums worden in Odoo pas sinds medio 2026 bijgehouden.`}
+  $("pj-lijst").innerHTML=L.length?`<table><thead><tr><th>Project</th><th>Fase</th><th class="r">Dagen in fase</th><th>Start</th><th class="r">Doorlooptijd</th><th class="r">Bruto marge</th></tr></thead><tbody>${L.map(p=>{const nu=Object.values(p.fases||{}).find(x=>x.lopend);
+    return `<tr><td><b>${esc(p.naam)}</b>${p.klant?`<div class="muted" style="font-size:11px">${esc(p.klant)}</div>`:""}</td><td>${pjStatusDot(p.status)}<span class="chip">${esc(p.fase||"")}</span></td><td class="r num">${nu?dagS(nu.dagen):'<span class="muted">–</span>'}</td><td class="num">${p.start?dLabel(p.start)+" '"+p.start.slice(2,4):""}</td><td class="r num">${p.totaal!=null?dagS(p.totaal):'<span class="muted">–</span>'}</td><td class="r num">${mgVan(p)!=null?eur(mgVan(p)):'<span class="muted">–</span>'}</td></tr>`}).join("")}</tbody></table>`:`<div class="empty">Geen projecten.</div>`;
+  $("pj-noot").textContent=`Uit de Odoo-projectmodule, elk uur bijgewerkt${D.bijgewerkt?" (laatst "+new Date(D.bijgewerkt).toLocaleString("nl-NL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+")":""}. Bruto marge komt per project uit Odoo (verkochte bruto marge); de tegel Gem. bruto marge (lopend) telt lopende projecten in fase 0 t/m 6, niet on hold, geen floorplanner, met een marge groter dan 0. Lopend = design in fase 0 t/m 3 en project in fase 4 t/m 6. NPS = gemiddeld cijfer op de aanbevelingsvraag uit de Odoo-enquetes (design en project). Conversie Design → Realisatie komt uit de n8n-berekening (ontwerpen die Definitief Ontwerp bereikten in de laatste 12 maanden); klik op de tegel voor de lijst. Transport, levering apparatuur, consultancy en sjablonen tellen niet mee. Fasedatums worden in Odoo pas sinds medio 2026 bijgehouden.`}
 // Projectstatus uit Odoo als bolletje (on_hold = blauw).
 const PJ_STATUS={on_track:["#3CB371","Op schema"],at_risk:["#E0A100","Risico"],off_track:["#C93B31","Achter op schema"],on_hold:["#279FDA","On hold"],to_define:["var(--muted)","Nog te bepalen"],done:["var(--muted)","Klaar"]};
 const pjStatusDot=st=>{const x=PJ_STATUS[st];return x?`<span title="${x[1]}" aria-label="Status: ${x[1]}" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${x[0]};margin-right:6px;vertical-align:middle"></span>`:""};
@@ -1854,7 +1837,7 @@ async function boot(){
   // Leads met telt:false (dubbel of in Odoo samengevoegd, gemarkeerd door de leadcontrole) tellen nergens mee.
   const sub=(path,key)=>db.collection(path).onSnapshot(snap=>{S[key]=snap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>key!=="leads"||x.telt!==false);render();if(!sub["_"+key]){sub["_"+key]=1;done()}},lost);
   sub("intakes","intakes");sub("marge","marge");sub("leads","leads");
-  db.collection("projecten").onSnapshot(snap=>{const d=snap.docs.find(x=>x.id==="alle");S.proj=d?d.data():null;const cv=snap.docs.find(x=>x.id==="conversie-design");S.projConv=cv?cv.data():null;S.projConvMaand={};snap.docs.forEach(x=>{if(String(x.id).startsWith("conversie-maand-")){const v=x.data();if(v&&v.maand)S.projConvMaand[v.maand]=v}});S.projWeek=snap.docs.filter(x=>String(x.id).startsWith("week-")).map(x=>x.data()).filter(x=>x&&x.datum).sort((a,b)=>a.datum.localeCompare(b.datum));render()},()=>{});
+  db.collection("projecten").onSnapshot(snap=>{const d=snap.docs.find(x=>x.id==="alle");S.proj=d?d.data():null;const cv=snap.docs.find(x=>x.id==="conversie-design");S.projConv=cv?cv.data():null;S.projConvMaand={};snap.docs.forEach(x=>{if(String(x.id).startsWith("conversie-maand-")){const v=x.data();if(v&&v.maand)S.projConvMaand[v.maand]=v}});render()},()=>{});
   db.collection("kosten").onSnapshot(snap=>{S.kosten=snap.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
   db.collection("odoo_trend").onSnapshot(snap=>{S.trend=snap.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
   db.collection("orderportefeuille").onSnapshot(snap=>{S.orders=snap.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
