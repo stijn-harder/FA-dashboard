@@ -1071,26 +1071,33 @@ function renderProjecten(){if(!$("pj-kpis"))return;const D=S.proj;S.pjSoort=S.pj
   // per fase
   const rij=FS.map((f,i)=>{const kl=P.map(p=>(p.fases||{})[f.k]).filter(Boolean);const klaar=kl.filter(x=>!x.lopend),nu=lopend.map(p=>(p.fases||{})[f.k]).filter(x=>x&&x.lopend);
     return {...f,i,klaar,nu,gem:gem(klaar.map(x=>x.dagen)),gemNu:gem(nu.map(x=>x.dagen).filter(v=>v!=null))}}).filter(r=>r.klaar.length||r.nu.length);
-  if(S.pjFase&&!rij.some(r=>r.k===S.pjFase))S.pjFase=null;
   const tot=gem(af.map(p=>p.totaal));
   $("pj-fases").innerHTML=rij.length?`<table class="utm-t"><thead><tr><th>Fase</th><th class="r">Gem. dagen</th><th class="r">Afgerond</th><th class="r">Nu in fase</th><th class="r">Gem. dagen nu</th></tr></thead><tbody>${rij.map(r=>`<tr data-pjf="${r.k}"${S.pjFase===r.k?' class="sel"':""}><td><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${PJ_KLEUR[r.i%PJ_KLEUR.length]};margin-right:8px"></span><b>${esc(r.naam)}</b></td><td class="r num"><b>${dagS(r.gem)}</b></td><td class="r num">${r.klaar.length}</td><td class="r num">${r.nu.length||'<span class="muted">0</span>'}</td><td class="r num">${r.nu.length?dagS(r.gemNu):'<span class="muted">–</span>'}</td></tr>`).join("")}<tr class="tot"><td><b>Totale doorlooptijd</b> <span class="muted" style="font-size:12px">kick-off tot Done</span></td><td class="r num"><b>${dagS(tot)}</b></td><td class="r num">${af.length}</td><td class="r num">${lopend.length}</td><td></td></tr></tbody></table>`:`<div class="empty">Nog geen fasedata.</div>`;
   // trends: per maand waarin de fase werd afgerond / het project Done ging / de order werd bevestigd
   const mnd=pjMaanden();
-  const perM=(lijst,mOf,val)=>mnd.map(m=>{const v=lijst.filter(x=>mOf(x)===m).map(val);return v.length?Math.round(gem(v)):null});
-  const toon=S.pjFase?rij.filter(r=>r.k===S.pjFase):rij;
-  const series=toon.map(r=>({label:r.naam,kleur:PJ_KLEUR[r.i%PJ_KLEUR.length],vals:perM(r.klaar,x=>ym(plusDag(x.datum,x.dagen)),x=>x.dagen)}));
-  $("pj-trend-sub").textContent=`Laatste 12 maanden. Fase: gemiddelde dagen, geteld in de maand dat de fase klaar was${S.pjFase?"":" (klik op een fase voor één lijn)"}. Doorlooptijd: maand van Done. Bruto marge: startmaand van het project. Conversie: het 12-maandscijfer van de tegel, eind van elke maand vastgelegd (meting sinds november 2026).`;
-  $("pj-trends").innerHTML=(series.length?trendMulti("Dagen per fase",mnd,series,v=>Math.round(v)+" d"):"")
-    +trendLijn("Doorlooptijd (dagen)",mnd,perM(af,p=>ym(p.done),p=>p.totaal),mnd.map(()=>null),v=>Math.round(v)+" d")
-    +trendLijn("Conversie Design → Realisatie",mnd,mnd.map(m=>{const v=(S.projConvMaand||{})[m];return v&&v.pct!=null?+v.pct:null}),mnd.map(()=>null),v=>(Math.round(v*10)/10).toLocaleString("nl-NL")+"%")
-    +trendLijn("Gem. bruto marge",mnd,perM(P.filter(p=>mgVan(p)!=null),p=>ym(p.start),mgVan),mnd.map(()=>null),eurK);
+  // Per maand: gemiddelde en aantal (n) voor de tooltip.
+  const perMn=(lijst,maanden,mOf,val)=>{const v=maanden.map(m=>lijst.filter(x=>mOf(x)===m).map(val));return {vals:v.map(a=>a.length?Math.round(gem(a)):null),n:v.map(a=>a.length)}};
+  // Dagen per fase: één fase tegelijk (knoppen, standaard Fase 0), vanaf juli 2026.
+  const mndF=mnd.filter(m=>m>="2026-07");if(!FS.some(f=>f.k===S.pjFase))S.pjFase="f0";
+  const fi=FS.findIndex(f=>f.k===S.pjFase),fz=FS[fi]||{},rF=rij.find(r=>r.k===S.pjFase);
+  const dF=perMn(rF?rF.klaar:[],mndF,x=>ym(plusDag(x.datum,x.dagen)),x=>x.dagen);
+  const dT=perMn(af,mnd,p=>ym(p.done),p=>p.totaal);
+  const knoppen=`<div class="seg" style="margin:2px 0 6px;gap:4px">${FS.map(f=>`<button type="button" data-pjtf="${f.k}" aria-pressed="${f.k===S.pjFase}" style="padding:3px 9px;font-size:11px">${esc(f.naam.replace(/ - .*/,""))}</button>`).join("")}</div>`;
+  $("pj-trend-sub").textContent=`Fase: gemiddelde dagen per fase, geteld in de maand dat de fase klaar was (vanaf juli 2026). Doorlooptijd: laatste 12 maanden, maand van Done. In de tooltip staat per punt het aantal projecten. Conversie: het 12-maandscijfer van de tegel, eind van elke maand vastgelegd (meting sinds november 2026).`;
+  $("pj-trends").innerHTML=pjLijn("Dagen per fase · "+(fz.naam||""),mndF,dF.vals,dF.n,v=>Math.round(v)+" d",PJ_KLEUR[Math.max(0,fi)%PJ_KLEUR.length],knoppen)
+    +pjLijn("Doorlooptijd (dagen)",mnd,dT.vals,dT.n,v=>Math.round(v)+" d","var(--fg)")
+    +trendLijn("Conversie Design → Realisatie",mnd,mnd.map(m=>{const v=(S.projConvMaand||{})[m];return v&&v.pct!=null?+v.pct:null}),mnd.map(()=>null),v=>(Math.round(v*10)/10).toLocaleString("nl-NL")+"%");
   // lijst
   // Volgorde: op fase (Fase 0 tot 6, dan afgerond), binnen een fase het langst in die fase bovenaan.
   const fIdx=p=>{const m=/^fase (\d)/i.exec(p.fase||"");return p.afgerond?99:m?+m[1]:50};const inFase=p=>{const x=Object.values(p.fases||{}).find(x=>x.lopend);return x&&x.dagen!=null?x.dagen:-1};
   const L=[...P].sort((a,b)=>fIdx(a)-fIdx(b)||inFase(b)-inFase(a)||String(b.done||b.start).localeCompare(String(a.done||a.start)));
+  // Afgeronde projecten standaard ingeklapt onder een regel 'Afgerond (n)'.
+  const nAf=L.filter(p=>p.afgerond).length;
   $("pj-lijst-t").innerHTML=`Projecten <span class="muted" style="font-weight:500;font-size:13px">${P.length} · ${lopend.length} lopend · bruto marge uit Odoo</span>`;
-  $("pj-lijst").innerHTML=L.length?`<table><thead><tr><th>Project</th><th>Fase</th><th class="r">Dagen in fase</th><th>Start</th><th class="r">Doorlooptijd</th><th class="r">Bruto marge</th></tr></thead><tbody>${L.map(p=>{const nu=Object.values(p.fases||{}).find(x=>x.lopend);
-    return `<tr><td><b>${esc(p.naam)}</b>${p.klant?`<div class="muted" style="font-size:11px">${esc(p.klant)}</div>`:""}</td><td>${pjStatusDot(p.status)}<span class="chip">${esc(p.fase||"")}</span>${p.status==="on_hold"?` <span class="pill" style="background:rgba(39,159,218,.12);color:#279FDA;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600">On hold</span>`:""}</td><td class="r num">${nu?dagS(nu.dagen):'<span class="muted">–</span>'}</td><td class="num">${p.start?dLabel(p.start)+" '"+p.start.slice(2,4):""}</td><td class="r num">${p.totaal!=null?dagS(p.totaal):'<span class="muted">–</span>'}</td><td class="r num">${mgVan(p)!=null?eur(mgVan(p)):'<span class="muted">–</span>'}</td></tr>`}).join("")}</tbody></table>`:`<div class="empty">Geen projecten.</div>`;
+  $("pj-lijst").innerHTML=L.length?`<table><thead><tr><th>Project</th><th>Fase</th><th class="r">Dagen in fase</th><th>Start</th><th class="r">Doorlooptijd</th><th class="r">Bruto marge</th></tr></thead><tbody>${L.map((p,ix)=>{const nu=Object.values(p.fases||{}).find(x=>x.lopend);
+    const kop=p.afgerond&&(ix===0||!L[ix-1].afgerond)?`<tr class="pj-afkop" style="cursor:pointer"><td colspan="6" style="background:var(--soft)"><b>${S.pjAfOpen?"▾":"▸"} Afgerond (${nAf})</b> <span class="muted" style="font-size:12px">${S.pjAfOpen?"klik om in te klappen":"klik om te tonen"}</span></td></tr>`:"";
+    if(p.afgerond&&!S.pjAfOpen)return kop;
+    return kop+`<tr><td><b>${esc(p.naam)}</b>${p.klant?`<div class="muted" style="font-size:11px">${esc(p.klant)}</div>`:""}</td><td>${pjStatusDot(p.status)}<span class="chip">${esc(p.fase||"")}</span>${p.status==="on_hold"?` <span class="pill" style="background:rgba(39,159,218,.12);color:#279FDA;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600">On hold</span>`:""}</td><td class="r num">${nu?dagS(nu.dagen):'<span class="muted">–</span>'}</td><td class="num">${p.start?dLabel(p.start)+" '"+p.start.slice(2,4):""}</td><td class="r num">${p.totaal!=null?dagS(p.totaal):'<span class="muted">–</span>'}</td><td class="r num">${mgVan(p)!=null?eur(mgVan(p)):'<span class="muted">–</span>'}</td></tr>`}).join("")}</tbody></table>`:`<div class="empty">Geen projecten.</div>`;
   $("pj-noot").textContent=`Uit de Odoo-projectmodule, elk uur bijgewerkt${D.bijgewerkt?" (laatst "+new Date(D.bijgewerkt).toLocaleString("nl-NL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+")":""}. Bruto marge komt per project uit Odoo (verkochte bruto marge); de tegel Gem. bruto marge (lopend) telt lopende projecten in fase 0 t/m 6, niet on hold, geen floorplanner, met een marge groter dan 0. Lopend = design in fase 0 t/m 3 en project in fase 4 t/m 6. NPS = gemiddeld cijfer op de aanbevelingsvraag uit de Odoo-enquetes (design en project). Conversie Design → Realisatie komt uit de n8n-berekening (ontwerpen die Definitief Ontwerp bereikten in de laatste 12 maanden); klik op de tegel voor de lijst. Transport, levering apparatuur, consultancy en sjablonen tellen niet mee. Fasedatums worden in Odoo pas sinds medio 2026 bijgehouden.`}
 // Gedeeld filter: projecten met status on_hold tellen niet mee in lopende tellingen.
 const nietOnHold=p=>p.status!=="on_hold";
@@ -1104,7 +1111,20 @@ function pjConvDetail(){const CV=S.projConv;if(!CV)return;const per=CV.periode||
   openDetail("Conversie Design → Realisatie",`${esc(CV.uitleg||"")} Periode ${per.van?dLabel(per.van)+" '"+per.van.slice(2,4):""} t/m ${per.tot?dLabel(per.tot)+" '"+per.tot.slice(2,4):""}.`,
     L.length?`<div class="tbl"><table><thead><tr><th>Ontwerp</th><th>Definitief Ontwerp</th><th>Status</th></tr></thead><tbody>${L.map(o=>`<tr><td><b>${esc(o.naam||"")}</b>${o.klant?`<div class="muted" style="font-size:11px">${esc(o.klant)}</div>`:""}</td><td class="num">${dLabel(o.datumDO)} '${String(o.datumDO).slice(2,4)}</td><td><span class="pill ${kl[o.status]||"none"}" style="border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600">${esc(o.status||"")}</span></td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">Geen ontwerpen in deze periode.</div>`)}
 document.addEventListener("click",e=>{if(e.target.closest('#pj-kpis [data-pjk="cv"]')){pjConvDetail();return}const b=e.target.closest("#pj-soort button");if(b){S.pjSoort=b.dataset.s;S.pjFase=null;renderProjecten();return}
-  const r=e.target.closest("#pj-fases tr[data-pjf]");if(r){S.pjFase=S.pjFase===r.dataset.pjf?null:r.dataset.pjf;renderProjecten()}});
+  const r=e.target.closest("#pj-fases tr[data-pjf]");if(r){S.pjFase=r.dataset.pjf;renderProjecten();return}
+  const t=e.target.closest("#pj-trends [data-pjtf]");if(t){S.pjFase=t.dataset.pjtf;renderProjecten();return}
+  if(e.target.closest("#pj-lijst .pj-afkop")){S.pjAfOpen=!S.pjAfOpen;renderProjecten()}});
+// Lijngrafiek met per punt het aantal projecten (n) in de tooltip.
+function pjLijn(t,mnd,vals,ns,fmt,kleur,boven){const Wd=300,H=140,pl=14,pr=52,pt=18,pb=18;const v=vals.filter(x=>x!=null);const mx=Math.max(1,...v),mi=0,rg=mx-mi||1;const n=mnd.length;
+  const X=i=>pl+(Wd-pl-pr)*(n>1?i/(n-1):.5),Y=x=>pt+(H-pt-pb)*(1-(x-mi)/rg);
+  let d="",pen=false;vals.forEach((x,i)=>{if(x==null){pen=false;return}d+=(pen?"L":"M")+X(i).toFixed(1)+","+Y(x).toFixed(1);pen=true});
+  let last=null;for(let i=n-1;i>=0;i--)if(vals[i]!=null){last=i;break}
+  const step=n>8?2:1;
+  return `<div><h4>${esc(t)}</h4>${boven||""}<svg viewBox="0 0 ${Wd} ${H}" role="img" aria-label="${esc(t)} per maand"><text x="2" y="10">${fmt(mx)}</text><line x1="${pl}" x2="${Wd-pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>
+    <path d="${d}" fill="none" stroke="${kleur}" stroke-width="2"/>${vals.map((x,i)=>x==null?"":`<circle cx="${X(i).toFixed(1)}" cy="${Y(x).toFixed(1)}" r="2.6" stroke="${kleur}" stroke-width="1.5" fill="var(--card)"/>`).join("")}
+    ${last!=null?`<text x="${Wd-pr+4}" y="${Y(vals[last])+3}" style="fill:var(--fg);font-weight:700">${fmt(vals[last])}</text>`:""}
+    ${mnd.map((m,i)=>i%step&&i!==n-1?"":`<text x="${X(i)}" y="${H-4}" text-anchor="middle">${mKort(m)}</text>`).join("")}
+    ${tipBanden(n,X,pt-6,H-pb,mnd.map((m,i)=>`${monthLabel(m)}\n${vals[i]==null?"Geen afgeronde projecten":"Gemiddeld: "+fmt(vals[i])+"\nProjecten (n): "+ns[i]}`))}</svg>${v.length?"":`<div class="muted" style="font-size:12px">Nog geen afgeronde projecten in deze periode.</div>`}</div>`}
 
 /* ---------- Intakes ---------- */
 function personBars(vals,tg,total,money,m){const f=frac(m);
