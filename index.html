@@ -1065,11 +1065,15 @@ function renderProjecten(){if(!$("pj-kpis"))return;const D=S.proj;S.pjSoort=S.pj
   const eenhLop=S.pjSoort==="Design"?"design in fase 0 t/m 3":S.pjSoort==="Project"?"project in fase 4 t/m 6":"design fase 0 t/m 3, project fase 4 t/m 6";
   // Doorlooptijden sinds de meetstart (1 jul 2026), alleen uit fases.*.datum (geen terugval op start of aanmaakdatum).
   const PJ_START="2026-07-01",PJ_MIN=3,fd=(p,k)=>((p.fases||{})[k]||{}).datum||null;
-  const ontw=P.filter(p=>fd(p,"f0")&&fd(p,"f3")&&fd(p,"f3")>=PJ_START&&fd(p,"f3")>=fd(p,"f0")).map(p=>({p,d:dagenTussenD(fd(p,"f0"),fd(p,"f3")),m:ym(fd(p,"f3"))}));
+  const ontw=P.filter(p=>p.soort==="Design"&&fd(p,"f0")&&fd(p,"f3")&&fd(p,"f3")>=PJ_START&&fd(p,"f3")>=fd(p,"f0")).map(p=>({p,d:dagenTussenD(fd(p,"f0"),fd(p,"f3")),m:ym(fd(p,"f3"))}));
   const proj=P.filter(p=>p.soort==="Project"&&p.afgerond&&p.done&&fd(p,"f0")&&fd(p,"f0")>=PJ_START&&p.done>=fd(p,"f0")).map(p=>({p,d:dagenTussenD(fd(p,"f0"),p.done),m:ym(p.done)}));
   const dlS=l=>l.length<PJ_MIN?"–":dagS(gem(l.map(x=>x.d))),dlSub=l=>l.length<PJ_MIN?`${l.length} ${l.length===1?"traject":"trajecten"} · nog te weinig data`:`${l.length} trajecten · meting sinds 1 jul 2026`;
   const UITLEG_O="Doorlooptijd ontwerp: van kick-off tot Definitief Ontwerp. Meting sinds 1 juli 2026: Design telt Fase 0 t/m 3, Project telt Fase 0, 4, 5 en 6.",UITLEG_P="Doorlooptijd project: van kick-off tot Done. Meting sinds 1 juli 2026: Design telt Fase 0 t/m 3, Project telt Fase 0, 4, 5 en 6.";
-  $("pj-kpis").innerHTML=[["Doorlooptijd ontwerp",dlS(ontw),dlSub(ontw),null,UITLEG_O],["Doorlooptijd project",dlS(proj),dlSub(proj),null,UITLEG_P],
+  // Eén tegel Doorlooptijd: bij Alle projecten alle trajecten samen (ontwerp + project), bij Design alleen ontwerp, bij Project alleen project.
+  const dlAlle=ontw.concat(proj);
+  const dlTegel=S.pjSoort==="Design"?["Doorlooptijd ontwerp",dlS(ontw),dlSub(ontw),null,UITLEG_O]:S.pjSoort==="Project"?["Doorlooptijd project",dlS(proj),dlSub(proj),null,UITLEG_P]
+    :["Doorlooptijd",dlS(dlAlle),dlAlle.length<PJ_MIN?dlSub(dlAlle):`${dlAlle.length} trajecten (${ontw.length} ontwerp, ${proj.length} project) · meting sinds 1 jul 2026`,null,"Gemiddelde over alle trajecten samen: ontwerp (kick-off tot Definitief Ontwerp) en project (kick-off tot Done). Kies rechtsboven Design of Project voor de doorlooptijd per dienst. Meting sinds 1 juli 2026: Design telt Fase 0 t/m 3, Project telt Fase 0, 4, 5 en 6."];
+  $("pj-kpis").innerHTML=[dlTegel,
     ["Gem. bruto marge (lopend)",mgLop.length?eur(mgGem(mgLop)):"–",`${mgLop.length} van ${mgBasis.length} lopende projecten ingevuld`+`<div style="margin-top:8px;display:grid;grid-template-columns:1fr auto auto;gap:2px 10px;font-size:11px">${mgFase.map(f=>`<span>${esc(f.naam.replace(/ - .*/,""))}</span><span class="num" style="text-align:right;color:var(--fg)">${f.gem!=null?eur(f.gem):"–"}</span><span class="num" style="text-align:right">${f.n}</span>`).join("")}</div>`],
     ["NPS (gem. cijfer)",npsGem==null?"–":(Math.round(npsGem*10)/10).toLocaleString("nl-NL"),`${NP.length} ${NP.length===1?"antwoord":"antwoorden"} · aanbevelingsvraag 0-10`],
     ["Conversie Design → Realisatie",CV&&CV.pct!=null?(+CV.pct).toLocaleString("nl-NL",{maximumFractionDigits:1})+"%":"–",CV?`${CV.geconverteerd||0} van ${(CV.geconverteerd||0)+(CV.afgevallen||0)} ontwerpen, laatste 12 maanden · ${CV.open||0} nog open`:"nog geen data",CV?"cv":null,CV&&CV.uitleg||""],
