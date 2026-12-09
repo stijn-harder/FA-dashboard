@@ -1079,7 +1079,7 @@ function renderProjecten(){if(!$("pj-kpis"))return;const D=S.proj;S.pjSoort=S.pj
     ["Conversie Design → Realisatie",CV&&CV.pct!=null?(+CV.pct).toLocaleString("nl-NL",{maximumFractionDigits:1})+"%":"–",CV?`${CV.geconverteerd||0} van ${(CV.geconverteerd||0)+(CV.afgevallen||0)} ontwerpen, laatste 12 maanden · ${CV.open||0} nog open`:"nog geen data",CV?"cv":null,CV&&CV.uitleg||""],
     // CLV: berekend door n8n in projecten/clv (niet opnieuw rekenen); naast Conversie, want er is (nog) geen CAC-tegel.
     ["CLV (brutomarge per klant)",S.projClv&&S.projClv.gemiddelde!=null?eur(S.projClv.gemiddelde):"–",S.projClv?`Helft van de klanten levert meer dan ${eur(S.projClv.mediaan||0)} op (mediaan) · ${S.projClv.aantalKlanten||0} klanten`:"nog geen data",S.projClv?"clv":null,S.projClv&&S.projClv.uitleg||""],
-    ["Lopend",lopend.length,eenhLop+(onHold?` · ${onHold} on hold`:"")],["Afgerond in "+jr,afJ.length,"met datum Done"]]
+    ["Afgerond in "+jr,afJ.length,"met datum Done"]]
     .map(([k,v,sub,klik,info])=>`<div class="card"${klik?` data-pjk="${klik}" style="cursor:pointer"`:""}${info?` title="${esc(info+(klik==="cv"?" Klik voor de ontwerpen.":klik==="clv"?" Klik voor de klanten.":""))}"`:""}><div class="eyebrow">${k}${info?` <span aria-label="Uitleg" style="display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;border:1px solid currentColor;font-size:10px;font-weight:700;text-transform:none;vertical-align:1px">i</span>`:""}</div><div class="stat num">${v}</div><div class="muted" style="font-size:12px">${sub}</div></div>`).join("");
   // per fase
   // Afgeronde fases sinds de meetstart; Design telt alleen Fase 0 t/m 3, Project alleen Fase 0, 4, 5 en 6.
