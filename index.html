@@ -531,6 +531,7 @@ body.klantmodus #ds-titel{font-size:30px}
       <div class="subnav" data-g="marketing"><button data-t="leads">Leads &amp; bronnen</button><button data-t="kosten">Kosten &amp; rendement</button><button data-t="socials">Socials</button></div>
       <div id="bron-alert"></div>
       <div class="grid4" id="lead-kpis"></div>
+      <div class="card" id="cac-blok"></div>
       <div class="card"><div class="row between" style="margin-bottom:4px;flex-wrap:wrap;gap:8px"><div><h3>Funnel per bron</h3><div class="muted" style="font-size:12px">Van lead naar intake, voortraject en realisatie. Rood = loopt het verst achter op de rest.</div></div><div class="seg fun-range"><button type="button" data-r="m">Deze maand</button><button type="button" data-r="j">Dit jaar</button></div></div><div id="bron-funnel" class="tbl" style="margin-top:8px"></div></div>
       <div class="card"><div class="row between" style="margin-bottom:4px;flex-wrap:wrap;gap:8px"><div><h3>Wat levert het op</h3><div class="muted" style="font-size:12px">Leads die in deze periode binnenkwamen en wat eruit kwam, per bron, campagne en video. Klik op een rij voor de leads, op ▸ om open te klappen.</div></div><div class="seg" id="utm-range"><button type="button" data-r="w">Deze week</button><button type="button" data-r="m">Deze maand</button><button type="button" data-r="j">Dit jaar</button></div></div><div id="utm-tabel" class="tbl" style="margin-top:8px"></div></div>
       <div class="card chart"><div class="row between" style="margin-bottom:8px"><h3 id="lead-chart-t">Per dag</h3><div class="legend" id="lead-legend"></div></div><div id="lead-chart"></div></div>
@@ -1013,7 +1014,21 @@ function bronDetail(bron,k,maand){const F=funnelData(),alle=!bron;
   if(k==="m")return openDetail("Bruto marge",`${wie} · ${M.length} deals.`,dealLijst(M));
   openDetail(alle?"Alle bronnen":bron,F.P.label,`<h3>Leads (${L.length})</h3>${leadLijst(L,alle)}<h3 style="margin-top:16px">Intakes (${I.length})</h3>${intakeLijst(I)}<h3 style="margin-top:16px">Deals (${M.length})</h3>${dealLijst(M)}`)}
 document.addEventListener("click",e=>{const c=e.target.closest("#bron-funnel [data-bk],#lead-kpis [data-bk]");if(!c)return;const tr=c.closest("[data-bron]");if(!tr)return;bronDetail(tr.dataset.bron,c.dataset.bk,!!tr.dataset.maand)});
-function renderLeads(){
+/* ---------- CAC en CLV/CAC (leads/cac, berekend door n8n 'Projecten cockpit'; niets opnieuw rekenen) ---------- */
+function renderCac(){const el=$("cac-blok");if(!el)return;const C=S.cac;
+  if(!C){el.innerHTML=`<h3>CAC en CLV/CAC</h3><div class="empty">Nog geen data.</div>`;return}
+  const x1=v=>v==null?"–":(Math.round(v*10)/10).toLocaleString("nl-NL",{minimumFractionDigits:1,maximumFractionDigits:1})+"x";
+  const kl=v=>v==null?"none":v>=5?"good":v>=3?"warn":"bad";
+  const info=`<span title="${esc(C.uitleg||"")}" aria-label="Uitleg" style="display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;border:1px solid currentColor;font-size:10px;font-weight:700;text-transform:none;vertical-align:1px;cursor:help">i</span>`;
+  const fout=(C.fouten||[]).length?`<div class="alertc" style="margin-bottom:12px"><div><b>Let op: niet alle bronnen konden worden gelezen</b><ul style="margin:4px 0 0 18px;padding:0">${C.fouten.map(f=>`<li>${esc(typeof f==="string"?f:JSON.stringify(f))}</li>`).join("")}</ul></div></div>`:"";
+  const K=C.kwartalen||[];
+  el.innerHTML=`<div class="row between" style="margin-bottom:8px;flex-wrap:wrap;gap:8px"><div><h3>CAC en CLV/CAC ${info}</h3><div class="muted" style="font-size:12px">Wat een nieuwe klant aan marketing kost, en hoe vaak hij dat terugverdient (op verkochte brutomarge). Norm FA: CLV/CAC minimaal 5.</div></div></div>${fout}
+  <div class="grid2" style="gap:16px">
+    <div style="border:1px solid var(--line);border-radius:12px;padding:12px 14px"><div class="eyebrow">CAC ${info}</div><div class="stat num">${C.cac!=null?eur(C.cac):"–"}</div><div class="muted" style="font-size:12px">${esc(C.laatsteKwartaal||"")}</div><div class="muted" style="font-size:11px;margin-top:4px">Gemengde CAC: alle marketingkosten gedeeld door alle nieuwe klanten</div></div>
+    <div style="border:1px solid var(--line);border-radius:12px;padding:12px 14px"><div class="eyebrow">CLV / CAC ${info}</div><div class="stat num"><span class="pill ${kl(C.clvCac)}" style="font-size:inherit;border-radius:10px;padding:0 10px">${x1(C.clvCac)}</span></div><div class="muted" style="font-size:12px">${esc(C.laatsteKwartaal||"")}${C.clv!=null?` · CLV ${eur(C.clv)}`:""}</div></div>
+  </div>
+  ${K.length?`<div class="tbl" style="margin-top:12px"><table><thead><tr><th>Kwartaal</th><th class="r">Totale kosten</th><th class="r">Nieuwe klanten</th><th class="r">CAC</th><th class="r">CLV / CAC</th></tr></thead><tbody>${K.map(q=>`<tr${q.lopend?' style="background:var(--soft)"':""}><td><b>${esc(q.kwartaal)}</b>${q.lopend?' <span class="chip">lopend</span>':""}</td><td class="r num" title="${esc(`Advertentie ${eur((q.kosten||{}).advertentie)} · Beurzen ${eur((q.kosten||{}).beurzen)} · Website ${eur((q.kosten||{}).website)} · Loon Colin ${eur((q.kosten||{}).loonColin)}`)}">${eur(q.totaleKosten)}</td><td class="r num" title="${esc((q.klanten||[]).join(", "))}">${q.nieuweKlanten??"–"}</td><td class="r num">${q.cac!=null?eur(q.cac):"–"}</td><td class="r"><span class="pill ${kl(q.clvCac)}" style="border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600">${x1(q.clvCac)}</span></td></tr>`).join("")}</tbody></table></div>`:""}`}
+function renderLeads(){renderCac();
   const m=S.month,s=stats(m),L=s.L,T=s.T,j=judge(L.length,T.fa_leads,m,false);
   const cnt=k=>L.filter(l=>l.type===k).length;
   // Target offerteaanvragen: uit Targets, anders 25 per maand
@@ -1880,7 +1895,7 @@ async function boot(){
   let loaded=0;const done=()=>{if(++loaded>=4){S.loaded=true;setStatus(S.readOnly?"Je kijkt mee met leesrechten. Vraag Stijn om bijdrager-rechten om zelf in te vullen.":"");setLive(true,"Live · iedereen ziet direct wijzigingen")}};
   const lost=()=>{setLive(false,"Verbinding weg");setStatus("De verbinding met de database is weggevallen. Herlaad de pagina.")};
   // Leads met telt:false (dubbel of in Odoo samengevoegd, gemarkeerd door de leadcontrole) tellen nergens mee.
-  const sub=(path,key)=>db.collection(path).onSnapshot(snap=>{S[key]=snap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>key!=="leads"||x.telt!==false);render();if(!sub["_"+key]){sub["_"+key]=1;done()}},lost);
+  const sub=(path,key)=>db.collection(path).onSnapshot(snap=>{S[key]=snap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>key!=="leads"||x.telt!==false);if(key==="leads"){S.cac=S.leads.find(x=>x.id==="cac")||null;S.leads=S.leads.filter(x=>x.id!=="cac")}render();if(!sub["_"+key]){sub["_"+key]=1;done()}},lost);
   sub("intakes","intakes");sub("marge","marge");sub("leads","leads");
   db.collection("projecten").onSnapshot(snap=>{const d=snap.docs.find(x=>x.id==="alle");S.proj=d?d.data():null;const cv=snap.docs.find(x=>x.id==="conversie-design");S.projConv=cv?cv.data():null;const clv=snap.docs.find(x=>x.id==="clv");S.projClv=clv?clv.data():null;S.projConvMaand={};snap.docs.forEach(x=>{if(String(x.id).startsWith("conversie-maand-")){const v=x.data();if(v&&v.maand)S.projConvMaand[v.maand]=v}});render()},()=>{});
   db.collection("kosten").onSnapshot(snap=>{S.kosten=snap.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
