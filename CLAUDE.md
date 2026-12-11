@@ -4,7 +4,7 @@ Lees dit eerst. Stijn en Jeroen bouwen allebei aan dit dashboard, elk in een eig
 
 ## Werkafspraken
 - Altijd eerst `git pull`, dan bouwen, dan committen en pushen. Kleine commits met een duidelijke Nederlandse omschrijving.
-- Elke push naar `main` staat binnen een minuut live op https://stijn-harder.github.io/FA-dashboard/.
+- Elke push naar `main` staat binnen een minuut live op https://systemen-cyber.github.io/FA-dashboard/.
 - Deze repo is publiek: nooit geheimen, wachtwoorden, pincodes of het ingest-secret in de code of in dit bestand zetten.
 - Alles wat geld kost: eerst goedkeuring van Stijn.
 - FA stuurt op bruto marge, nooit op omzet. De forecast uit Odoo is verwachte opbrengst (omzet); vermeld dat altijd.
