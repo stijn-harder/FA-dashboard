@@ -1226,7 +1226,8 @@ function odooDetail(k){const o=S.odoo;if(!o)return;
 /* ---------- Portefeuilles, forecast en trends (per week) ---------- */
 const SERIES=[
   ["offerteportefeuille","Offerteportefeuille","#279FDA","","port"],
-  ["ord","Orderportefeuille","var(--good)","","orders"],
+  ["ord","Orderportefeuille lopend","var(--good)","","orders"],
+  ["ordTot","Orderportefeuille totaal","var(--good)","6 4","orders"],
   ["fc2026Ong","Verkoop 2026 ongewogen","#9CCBEA","6 4","vk2026"],
   ["fc2026Gew","Verkoop 2026 gewogen","#279FDA","","vk2026"],
   ["rl2026Ong","Realisatie 2026 ongewogen","#8C99A3","6 4","rl2026"],
@@ -1236,6 +1237,9 @@ const SERIES=[
   ["rl2027Ong","Realisatie 2027 ongewogen","#8C99A3","6 4","rl2027"],
   ["rl2027Gew","Realisatie 2027 gewogen","var(--fg)","","rl2027"]];
 const ordersAll=()=>S.orders.filter(x=>x.datum);
+// Sinds 11 dec: stand gesplitst in lopend en on hold; bedrag = totaal. Oude standen zonder splitsing tellen als lopend.
+const ordLop=x=>x?(x.lopend!=null?+x.lopend:+x.bedrag||0):null;
+const ordHold=x=>x&&x.onHold!=null?+x.onHold:null;
 const latestOrd=()=>[...ordersAll()].sort((a,b)=>String(b.datum).localeCompare(String(a.datum))||String(b.createdAt||"").localeCompare(String(a.createdAt||"")))[0];
 const fcBak=(f,t)=>t==="rl"?(f.realisatie||{}):(f.verkoop||f.jaren||{});
 const SER=Object.fromEntries(SERIES.map(s=>[s[0],s]));
@@ -1256,7 +1260,7 @@ function weekRows(n){
     const inW=t.filter(x=>x.datum>=m&&x.datum<=end);const last=inW[inW.length-1]||null;
     const r={key:wk.key,mon:m,end};
     for(const k of ["offerteportefeuille","fc2026Ong","fc2026Gew","fc2027Ong","fc2027Gew","rl2026Ong","rl2026Gew","rl2027Ong","rl2027Gew"])r[k]=last&&last[k]!=null?+last[k]:null;
-    {const lo=oA.filter(x=>x.datum<=end).pop();r.ord=lo?+lo.bedrag:null}
+    {const lo=oA.filter(x=>x.datum<=end).pop();r.ord=lo?ordLop(lo):null;r.ordTot=lo?+lo.bedrag:null}
     rows.push(r)}
   return rows}
 function deltaHtml(cur,past,label){if(cur==null||past==null)return `<span class="muted">${label}: nog geen stand</span>`;const d=cur-past;const pct=past?Math.round(d/past*100):0;
@@ -1283,8 +1287,8 @@ function renderPortfolio(o){
   const f=o&&o.forecast||{};const V=fcBak(f,"vk"),R=fcBak(f,"rl");
   const cur={offerteportefeuille:o?o.portefeuilleWaarde:null};
   const sub={offerteportefeuille:o?(o.portefeuilleAantal??0)+" open offertes, zonder concepten":"",};
-  {const lo=latestOrd();cur.ord=lo?+lo.bedrag:null;sub.ord=lo?"stand "+wkLabel(isoWeek(lo.datum).key)+" ("+dLabel(lo.datum)+")"+(lo.door?" · "+lo.door:""):"nog niet ingevuld";
-    const v=ordVoortgang();if(v&&v.diff!=null)sub.ord+=`<br>Target ${eurK(v.t.target)}: <b style="color:var(--${v.diff>=0?"good":"bad"})">${v.diff>=0?"voor":"achter"} op schema (${v.diff>0?"+":""}${eurK(v.diff)})</b>, had vandaag ${eurK(v.verwacht)} moeten zijn`}
+  {const lo=latestOrd();cur.ord=lo?ordLop(lo):null;sub.ord=lo?"stand "+wkLabel(isoWeek(lo.datum).key)+" ("+dLabel(lo.datum)+")"+(lo.door?" · "+lo.door:"")+"<br>Klik voor on hold en totaal":"nog niet ingevuld";
+    const v=ordVoortgang();if(v&&v.diff!=null)sub.ord+=`<br>Target totaal ${eurK(v.t.target)}: <b style="color:var(--${v.diff>=0?"good":"bad"})">${v.diff>=0?"voor":"achter"} op schema (${v.diff>0?"+":""}${eurK(v.diff)})</b>, had vandaag ${eurK(v.verwacht)} moeten zijn`}
   for(const y of ["2026","2027"])for(const [pre,B,wat] of [["fc",V,"sluitingsdatum"],["rl",R,"opleverdatum"]]){const J=B[y]||{};
     cur[pre+y+"Ong"]=J.ongewogen??null;cur[pre+y+"Gew"]=J.gewogen??null;
     sub[pre+y+"Ong"]=J.aantal!=null?J.aantal+" kansen met "+wat+" in "+y:"";sub[pre+y+"Gew"]="verwachte waarde × slagingskans"}
@@ -1307,10 +1311,10 @@ function renderPortfolio(o){
     ${z&&z.aantal?`<button class="card click-card" data-od="zonder" style="text-align:left;border-color:var(--warn,#E0A100)"><div class="row between"><span class="eyebrow">Niet in de forecast</span><span class="muted" style="font-size:12px">bekijk lijst</span></div>
       <div style="font-size:15px;margin-top:4px"><b>${z.aantal} open kansen (${eurK(z.waarde)})</b> missen een sluitingsdatum of opleverdatum en tellen daarom niet mee.</div>
       <div class="muted" style="font-size:12px;margin-top:4px">${Object.entries(z.perPersoon||{}).sort((a,b)=>b[1]-a[1]).map(([p,c])=>esc(p)+" "+c).join(" · ")}</div></button>`:""}
-    <div style="display:grid;gap:16px">${chartCard("Portefeuilles per week",["offerteportefeuille","ord"])}${chartCard("Forecast 2026 per week",["fc2026Ong","fc2026Gew","rl2026Ong","rl2026Gew"])}${chartCard("Forecast 2027 per week",["fc2027Ong","fc2027Gew","rl2027Ong","rl2027Gew"])}</div>
+    <div style="display:grid;gap:16px">${chartCard("Portefeuilles per week",["offerteportefeuille","ord","ordTot"])}${chartCard("Forecast 2026 per week",["fc2026Ong","fc2026Gew","rl2026Ong","rl2026Gew"])}${chartCard("Forecast 2027 per week",["fc2027Ong","fc2027Gew","rl2027Ong","rl2027Gew"])}</div>
     <p class="muted" style="font-size:12px;margin:-4px 0 0">Per week telt de laatste stand van die week. De forecast telt alleen kansen met een sluitingsdatum én opleverdatum in Odoo. Verkoop volgt het jaar van de sluitingsdatum, realisatie het jaar van de opleverdatum. Weekstanden van de forecast lopen vanaf week 44.</p>
-    ${S.canEdit?`<div class="card"><h3>Orderportefeuille bijwerken</h3><p class="muted" style="font-size:12px;margin:2px 0 10px">Totale bruto marge van getekende opdrachten die nog uitgevoerd moeten worden, ongeacht het jaar van uitvoering. Vul dit elke week in, bijvoorbeeld op maandag. De week wordt uit de datum bepaald.</p>
-      <form class="f" id="ord-form" style="grid-template-columns:repeat(auto-fill,minmax(180px,1fr))"><label>Stand per<input id="ord-datum" type="date" required value="${today_()}"></label><label>Orderportefeuille (€)<input id="ord-bedrag" type="number" min="0" step="any" required></label><label class="full">Notitie<input id="ord-notitie" placeholder="Bijvoorbeeld: incl. Axon en BASE"></label><div class="full row"><button class="btn primary" type="submit">Opslaan</button></div></form></div>`:""}
+    ${S.canEdit?`<div class="card"><h3>Orderportefeuille bijwerken</h3><p class="muted" style="font-size:12px;margin:2px 0 10px">Bruto marge van getekende opdrachten die nog uitgevoerd moeten worden, ongeacht het jaar van uitvoering, gesplitst in lopend en on hold. Het totaal wordt zelf opgeteld. Vul dit elke week in, bijvoorbeeld op maandag. De week wordt uit de datum bepaald.</p>
+      <form class="f" id="ord-form" style="grid-template-columns:repeat(auto-fill,minmax(180px,1fr))"><label>Stand per<input id="ord-datum" type="date" required value="${today_()}"></label><label>Lopend (€)<input id="ord-lopend" type="number" min="0" step="any" required></label><label>On hold (€)<input id="ord-hold" type="number" min="0" step="any" required></label><label class="full">Notitie<input id="ord-notitie" placeholder="Bijvoorbeeld: incl. Axon en BASE"></label><div class="full row"><button class="btn primary" type="submit">Opslaan</button></div></form></div>`:""}
   </section>`;
 }
 function today_(){return today()}
@@ -1337,7 +1341,7 @@ function ordVoortgangHtml(){const v=ordVoortgang();if(!v)return `<div class="emp
   const {t,stand,verwacht,diff}=v;const pct=x=>Math.max(0,Math.min(100,x/(+t.target)*100));const cls=diff==null?"none":diff>=0?"good":"bad";
   const label=diff==null?"Nog geen stand":diff>=0?"Voor op schema":"Achter op schema";
   return `<div class="grid4" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">
-    <div class="card"><div class="eyebrow">Huidige stand</div><div class="stat num">${stand==null?"–":eurK(stand)}</div><div class="muted" style="font-size:12px">${v.lo?"per "+dLabel(v.lo.datum):"nog niet ingevuld"}</div></div>
+    <div class="card"><div class="eyebrow">Huidige stand (totaal)</div><div class="stat num">${stand==null?"–":eurK(stand)}</div><div class="muted" style="font-size:12px">${v.lo?"per "+dLabel(v.lo.datum):"nog niet ingevuld"}</div></div>
     <div class="card"><div class="eyebrow">Had vandaag moeten zijn</div><div class="stat num">${eurK(verwacht)}</div><div class="muted" style="font-size:12px">om op schema te lopen</div></div>
     <div class="card"><div class="eyebrow">Target</div><div class="stat num">${eurK(t.target)}</div><div class="muted" style="font-size:12px">uiterlijk ${dLabel(t.deadline)} ${t.deadline.slice(0,4)}</div></div>
     <div class="card"><div class="eyebrow">Verschil met schema</div><div class="stat num" style="color:var(--${cls==="none"?"muted":cls})">${diff==null?"–":(diff>0?"+":"")+eurK(diff)}</div><div style="font-size:12px"><span class="status ${cls}" style="padding:1px 8px">${label}</span></div></div></div>
@@ -1373,14 +1377,18 @@ document.addEventListener("click",e=>{const r=e.target.closest("[data-fcm]");if(
 function zonderDetail(){const z=((S.odoo||{}).forecast||{}).zonderDatum||{};
   openDetail("Niet in de forecast",`Deze open kansen missen een sluitingsdatum, een opleverdatum of allebei. Vul ze aan in Odoo, dan tellen ze vanaf het volgende halfuur mee in de forecast.`,
     `<div class="tbl"><table><thead><tr><th>Kans</th><th>Eigenaar</th><th>Fase</th><th class="r">Waarde</th><th>Mist</th></tr></thead><tbody>${(z.lijst||[]).map(k=>`<tr><td>${esc(k.n)}</td><td>${esc(k.e)}</td><td>${esc(k.f)}</td><td class="r num">${eur(k.w)}</td><td>${esc(k.mist)}</td></tr>`).join("")}</tbody></table></div>${(z.aantal||0)>40?`<p class="muted" style="font-size:12px">Top 40 op waarde van ${z.aantal} kansen.</p>`:""}`)}
-function ordersDetail(){const rows=[...ordersAll()].sort((a,b)=>String(b.datum).localeCompare(String(a.datum)));
-  openDetail("Orderportefeuille",`Handmatig bijgehouden stand per week: bruto marge van getekende opdrachten die nog uitgevoerd moeten worden. Alleen Stijn, Sil, Timo en Jeroen kunnen dit invullen.`,rows.length?`<div class="tbl"><table><thead><tr><th>Week</th><th>Stand per</th><th class="r">Orderportefeuille</th><th class="r">Verschil</th><th>Door</th><th>Notitie</th></tr></thead><tbody>${rows.map((r,i)=>{const prev=rows[i+1];const d=prev?(+r.bedrag)-(+prev.bedrag):null;return `<tr><td class="num">${wkLabel(isoWeek(r.datum).key)}</td><td class="num">${dLabel(r.datum)}</td><td class="r num"><b>${eur(r.bedrag)}</b></td><td class="r num" style="color:${d>0?"var(--good)":d<0?"var(--bad)":"inherit"}">${d==null?"":(d>0?"+":"")+eurK(d)}</td><td>${esc(r.door||"")}</td><td class="muted">${esc(r.notitie||"")}</td></tr>`}).join("")}</tbody></table></div>`:`<div class="empty">Nog geen stand ingevuld.</div>`)}
+function ordersDetail(){const rows=[...ordersAll()].sort((a,b)=>String(b.datum).localeCompare(String(a.datum)));const lo=latestOrd();
+  const kaart=(t,v,sub)=>`<div class="card"><div class="eyebrow">${t}</div><div class="stat num">${v==null?"–":eurK(v)}</div><div class="muted" style="font-size:12px">${sub}</div></div>`;
+  const top=lo?`<div class="grid3c" style="margin-bottom:16px">${kaart("Lopend",ordLop(lo),"stand per "+dLabel(lo.datum))}${kaart("On hold",ordHold(lo),ordHold(lo)==null?"niet apart ingevuld":"stand per "+dLabel(lo.datum))}${kaart("Totaal",+lo.bedrag,"lopend + on hold")}</div>`:"";
+  const hv=r=>ordHold(r)==null?`<span class="muted">–</span>`:eur(ordHold(r));
+  openDetail("Orderportefeuille",`Handmatig bijgehouden stand per week: bruto marge van getekende opdrachten die nog uitgevoerd moeten worden, gesplitst in lopend en on hold. De tegel toont lopend, het target rekent met het totaal. Alleen Stijn, Sil, Timo en Jeroen kunnen dit invullen.`,rows.length?top+`<div class="tbl"><table><thead><tr><th>Week</th><th>Stand per</th><th class="r">Lopend</th><th class="r">On hold</th><th class="r">Totaal</th><th class="r">Verschil lopend</th><th>Door</th><th>Notitie</th></tr></thead><tbody>${rows.map((r,i)=>{const prev=rows[i+1];const d=prev?ordLop(r)-ordLop(prev):null;return `<tr><td class="num">${wkLabel(isoWeek(r.datum).key)}</td><td class="num">${dLabel(r.datum)}</td><td class="r num"><b>${eur(ordLop(r))}</b></td><td class="r num">${hv(r)}</td><td class="r num">${eur(r.bedrag)}</td><td class="r num" style="color:${d>0?"var(--good)":d<0?"var(--bad)":"inherit"}">${d==null?"":(d>0?"+":"")+eurK(d)}</td><td>${esc(r.door||"")}</td><td class="muted">${esc(r.notitie||"")}</td></tr>`}).join("")}</tbody></table></div><p class="muted" style="font-size:12px">Standen van voor de splitsing hebben geen on hold en tellen volledig als lopend.</p>`:`<div class="empty">Nog geen stand ingevuld.</div>`)}
 document.addEventListener("click",e=>{const r=e.target.closest("#tr-range button");if(r){S.trendRange=+r.dataset.r;renderOdoo();return}
   const l=e.target.closest(".tr-leg .lg");if(l){S.trendHide[l.dataset.k]=!S.trendHide[l.dataset.k];renderOdoo()}});
 document.addEventListener("submit",async e=>{if(e.target.id!=="ord-form")return;e.preventDefault();
   const datum=$("ord-datum").value,notitie=$("ord-notitie").value.trim(),door=(S.meName||"").split(" ")[0],createdAt=new Date().toISOString();
-  const v=$("ord-bedrag").value;if(v===""){toast("Vul een bedrag in");return}
-  if(await save("orderportefeuille",datum,{datum,bedrag:+v||0,notitie,door,createdAt})){toast("Orderportefeuille opgeslagen voor "+wkLabel(isoWeek(datum).key));$("ord-bedrag").value=""}});
+  const vl=$("ord-lopend").value,vh=$("ord-hold").value;if(vl===""||vh===""){toast("Vul lopend en on hold in (0 mag)");return}
+  const lopend=+vl||0,onHold=+vh||0;
+  if(await save("orderportefeuille",datum,{datum,lopend,onHold,bedrag:lopend+onHold,notitie,door,createdAt})){toast("Orderportefeuille opgeslagen voor "+wkLabel(isoWeek(datum).key));$("ord-lopend").value="";$("ord-hold").value=""}});
 
 function renderOdoo(){
   const o=S.odoo,el=$("odoo");
@@ -1750,7 +1758,7 @@ function renderFin(){
     const last=gm[gm.length-1],H=finSom("werkelijk",gm),per=gm.length>1?mnL(gm[0]).slice(0,3)+"–"+mnL(last).slice(0,3):mnL(last).slice(0,3);
     const pc=v=>H.omzet?(Math.round(v/H.omzet*1000)/10).toLocaleString("nl-NL")+"% van de omzet":"";
     const kaart=(t,v,sub,donker)=>`<div class="card" style="${donker?"background:var(--navy);border-color:var(--navy);color:#fff":""}"><div class="eyebrow" style="${donker?"color:#9CB4C8":""}">${t}</div><div class="stat num" style="white-space:nowrap">${eur(v)}</div><div style="font-size:12px;${donker?"color:#C9D6E2":""}" class="${donker?"":"muted"}">${esc(sub)}</div></div>`;
-    const f=(S.odoo||{}).forecast||{},R=(fcBak(f,"rl")[y]||{}),fc=+R.gewogen||0,lo=latestOrd(),op=lo?+lo.bedrag:0,dek=fc+op;
+    const f=(S.odoo||{}).forecast||{},R=(fcBak(f,"rl")[y]||{}),fc=+R.gewogen||0,lo=latestOrd(),op=lo?ordLop(lo):0,dek=fc+op;
     const restVan=last.slice(5)==="12"?null:mnL(alle[+last.slice(5)]).slice(0,3);
     const nodig=v=>v<=0?`<td class="r num" style="color:var(--good);white-space:nowrap"><b>gehaald</b><div style="font-size:11px">+${eur(-v)} boven doel</div></td>`:`<td class="r num"><b>${eur(v)}</b></td>`;
     const rij=s2=>{const bs="begroting-"+s2;if(!FIN.docs.some(d=>d.soort===bs))return "";const B=finSom(bs,alle);const nRes=B.res-H.res,nBr=B.bruto-H.bruto;const pct=nBr>0?Math.round(dek/nBr*100):null;const tv=nBr-dek;
@@ -1759,7 +1767,7 @@ function renderFin(){
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:22px">${kaart("Netto-omzet",H.omzet,"gerealiseerd "+per,false)}${kaart("Bruto marge",H.bruto,"gerealiseerd "+per+" ("+pc(H.bruto)+")",true)}${kaart("Resultaat",H.res,"uit gewone bedrijfsuitoefening, "+per+" ("+pc(H.res)+")",true)}</div>
       ${restVan?`<div class="eyebrow" style="margin:0 0 8px">Wat we nog moeten: ${restVan} t/m dec ${y}</div>
       <div class="card tbl" style="padding:0"><table class="fin-tb"><thead><tr><th>Begroting</th><th class="r">Doel resultaat FY</th><th class="r">Nog nodig resultaat</th><th class="r">Doel bruto marge FY</th><th class="r">Nog nodig bruto marge</th><th class="r">Dekking (forecast + orderportefeuille)</th><th class="r">Nog te vinden</th></tr></thead><tbody>${rij("50k")}${rij("100k")}</tbody></table></div>
-      <p class="muted" style="font-size:12px;margin:8px 0 22px">Nog nodig = doel uit de begroting min gerealiseerd t/m ${esc(mnL(last))}. Dekking = realisatieforecast ${y} uit Odoo (${eur(fc)}, gewogen: verwachte waarde × slagingskans) plus orderportefeuille (${eur(op)}${lo?", stand "+dLabel(lo.datum):""}), afgezet tegen de nog benodigde bruto marge. Let op: de orderportefeuille is het totaal van alle getekende opdrachten, niet alleen ${y}.</p>`:""}`}}
+      <p class="muted" style="font-size:12px;margin:8px 0 22px">Nog nodig = doel uit de begroting min gerealiseerd t/m ${esc(mnL(last))}. Dekking = realisatieforecast ${y} uit Odoo (${eur(fc)}, gewogen: verwachte waarde × slagingskans) plus orderportefeuille lopend (${eur(op)}${lo?", stand "+dLabel(lo.datum):""}, zonder on hold), afgezet tegen de nog benodigde bruto marge. Let op: de orderportefeuille telt alle lopende getekende opdrachten, niet alleen ${y}.</p>`:""}`}}
   const mn=x=>MONTHS[+x.slice(5)-1],Mn=x=>mn(x).charAt(0).toUpperCase()+mn(x).slice(1);
   if(!FIN.per||(FIN.per!=="ytd"&&!gm.includes(FIN.per)))FIN.per=gm.length?gm[gm.length-1]:"ytd";
   const per=FIN.per==="ytd"?gm:[FIN.per],ytdL=gm.length?(gm.length>1?"jan–"+mn(gm[gm.length-1]).slice(0,3):mn(gm[0]).slice(0,3)):"";
